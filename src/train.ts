@@ -1,0 +1,143 @@
+import * as T from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {TRAIN as C} from './config';
+
+export interface DoorLeaf {group:T.Group; closed:number; direction:number; side:number;}
+export interface TrainModel {root:T.Group; doors:DoorLeaf[]; cutParts:T.Group[]; cabinLights:T.PointLight[]; lightMaterial:T.MeshStandardMaterial; detailGroups:T.Group[]; dispose:()=>void;}
+
+export function buildTrain():TrainModel {
+ const root=new T.Group();root.name='Train';const doors:DoorLeaf[]=[];const cutParts:T.Group[]=[];const detailGroups:T.Group[]=[];const cabinLights:T.PointLight[]=[];
+ const geos=new Map<string,T.BufferGeometry>();const materials:T.Material[]=[];
+ const mat=(name:string,color:string,metalness:number,roughness:number)=>{const m=new T.MeshStandardMaterial({color,metalness,roughness});m.name=name;materials.push(m);return m;};
+ const orange=new T.MeshPhysicalMaterial({color:C.colors.orange,metalness:.3,roughness:.29,clearcoat:.6,clearcoatRoughness:.2});orange.name='Orange_Paint';materials.push(orange);
+ const white=mat('White_Metal',C.colors.body,.42,.34),cream=mat('Interior_Panels',C.colors.interior,.04,.51),steel=mat('Stainless_Steel',C.colors.steel,.82,.24),black=mat('Black_Rubber',C.colors.rubber,.04,.73),under=mat('Undercarriage','#3a4349',.6,.48),red=mat('Red_Seats',C.colors.seats,.1,.29),floor=mat('Green_Floor',C.colors.floor,.08,.52),blue=mat('Accessible_Bay','#1b6ca5',.05,.5);
+ const glass=mat('Tinted_Glass',C.colors.glass,.32,.17);glass.transparent=true;glass.opacity=.32;glass.depthWrite=false;glass.side=T.DoubleSide;
+ const frontglass=mat('Front_Glass','#07171d',.48,.19);
+ const lamp=mat('Light_Diffuser','#f2f7ff',0,.29);lamp.emissive.set('#e8f5ff');lamp.emissiveIntensity=2;
+ const frontlamp=mat('Headlight','#dceaff',.1,.19);frontlamp.emissive.set('#b9d6ff');frontlamp.emissiveIntensity=1.2;
+ const group=(name:string,parent:T.Object3D)=>{const g=new T.Group();g.name=name;parent.add(g);return g;};
+ function cached(key:string,fn:()=>T.BufferGeometry){if(!geos.has(key))geos.set(key,fn());return geos.get(key)!;}
+ function mesh(g:T.Object3D,name:string,geo:T.BufferGeometry,m:T.Material,p:number[]=[0,0,0]){const o=new T.Mesh(geo,m);o.name=name;o.position.set(p[0],p[1],p[2]);o.castShadow=m!==glass;o.receiveShadow=true;if(m===glass)o.renderOrder=2;g.add(o);return o;}
+ function box(g:T.Object3D,name:string,p:number[],s:number[],m:T.Material,r=.016){const key=`box:${s.join(',')}:${r}`;return mesh(g,name,cached(key,()=>r?new RoundedBoxGeometry(s[0],s[1],s[2],1,Math.min(r,...s.map(x=>x/3))):new T.BoxGeometry(...s as [number,number,number])),m,p);}
+ function rod(g:T.Object3D,name:string,a:number[],b:number[],r:number,m:T.Material,n=10){const av=new T.Vector3(...a as [number,number,number]),bv=new T.Vector3(...b as [number,number,number]);const d=bv.sub(av);const o=mesh(g,name,cached(`c:${r}:${d.length().toFixed(4)}:${n}`,()=>new T.CylinderGeometry(r,r,d.length(),n)),m,av.addScaledVector(d,.5).toArray());o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o;}
+ function tubeGeo(points:number[][],radius:number,closed=false){const key=`tube:${JSON.stringify(points)}:${radius}:${closed}`;return cached(key,()=>new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p as [number,number,number])),closed,'centripetal'),Math.max(24,points.length*3),radius,7,closed));}
+ function tube(g:T.Object3D,name:string,p:number[][],r:number,m:T.Material){return mesh(g,name,tubeGeo(p,r),m);}
+ function profile(poly:number[][],depth:number,bevel=.015){const key=`profile:${JSON.stringify(poly)}:${depth}:${bevel}`;return cached(key,()=>{const shape=new T.Shape(poly.map(p=>new T.Vector2(p[0],p[1])));const geo=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:bevel>0,bevelThickness:bevel,bevelSize:bevel,bevelSegments:3,steps:1,curveSegments:16});geo.translate(0,0,-depth/2);return geo;});}
+ function roundRect(w:number,h:number,r:number){const shape=new T.Shape();shape.moveTo(-w/2+r,-h/2);shape.lineTo(w/2-r,-h/2);shape.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);shape.lineTo(w/2,h/2-r);shape.quadraticCurveTo(w/2,h/2,w/2-r,h/2);shape.lineTo(-w/2+r,h/2);shape.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);shape.lineTo(-w/2,-h/2+r);shape.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);return shape.getPoints(8).map(v=>[v.x,v.y]);}
+ // Curved frontal shell: concentric surface rings with compound curvature, closed back.
+ function face(g:T.Group,name:string,poly:number[][],m:T.Material,offset:number){
+  const n=poly.length,rings=7,verts:number[]=[],idx:number[]=[];const cy=poly.reduce((a,p)=>a+p[1],0)/n,cz=poly.reduce((a,p)=>a+p[0],0)/n;
+  for(let back=0;back<2;back++)for(let j=0;j<=rings;j++){const f=Math.max(.001,j/rings);for(const p of poly){const z=cz+(p[0]-cz)*f,y=cy+(p[1]-cy)*f;verts.push(-10.55+.2*(y-1.05)+.1*(z/1.5)**2+offset+back*.045,y,z);}}
+  const layer=(rings+1)*n;
+  for(let back=0;back<2;back++)for(let j=0;j<rings;j++)for(let i=0;i<n;i++){const a=back*layer+j*n+i,b=back*layer+j*n+(i+1)%n,c=b+n,d=a+n;if(back)idx.push(a,c,b,a,d,c);else idx.push(a,b,c,a,c,d);}
+  for(let i=0;i<n;i++){const a=rings*n+i,b=rings*n+(i+1)%n;idx.push(a,b,b+layer,a,b+layer,a+layer);idx.push(i,(i+1)%n,(i+1)%n+layer,i,(i+1)%n+layer,i+layer);}
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();geos.set(name+geos.size,geo);return mesh(g,name,geo,m);
+ }
+ const seatProfile=[[.7,1.64],[.76,1.59],[1.23,1.57],[1.33,1.68],[1.34,2.19],[1.29,2.23],[1.25,2.17],[1.24,1.76],[1.17,1.69],[.81,1.71]];
+ const seatGeo=profile(seatProfile,.455,.019).clone();seatGeo.rotateY(Math.PI/2);geos.set('Seat_Mould',seatGeo);
+ const handleGeo=tubeGeo([[0,0,0],[0,-.12,-.055],[0,-.27,-.12],[0,-.36,-.1],[0,-.395,0],[0,-.36,.1],[0,-.27,.12],[0,-.12,.055]],.017,true);
+ function instance(g:T.Group,name:string,geo:T.BufferGeometry,m:T.Material,poses:{p:number[],rot?:number}[]){const ins=new T.InstancedMesh(geo,m,poses.length);ins.name=name;const o=new T.Object3D();poses.forEach((v,i)=>{o.position.set(...v.p as [number,number,number]);o.rotation.y=v.rot||0;o.updateMatrix();ins.setMatrixAt(i,o.matrix);});ins.castShadow=true;ins.receiveShadow=true;ins.computeBoundingSphere();g.add(ins);return ins;}
+ const mergeGroups:T.Group[]=[];
+ C.centers.forEach((cx,ci)=>{
+  const car=group(['Car_Front','Car_Middle','Car_Rear'][ci],root);car.position.x=cx;if(ci===2)car.rotation.y=Math.PI;
+  const shellL=group('Body_Left',car),shellR=group('Body_Right',car),roof=group('Roof',car),floorG=group('Floor',car),cab=group('Cab',car),doorG=group('Passenger_Doors',car),seats=group('Seats',car),rails=group('Handrails',car),handles=group('Grab_Handles',car),bogies=group('Bogies',car),wheels=group('Wheels',car),underG=group('Undercarriage',car);
+  cutParts.push(roof,ci===2?shellR:shellL); // Always remove world +Z-facing side.
+  const start=ci===1?-9.9:-8.55,end=9.9,len=end-start,mid=(start+end)/2;
+  box(floorG,'Floor_Structure',[mid,1.055,0],[len,.19,2.89],under);
+  box(floorG,'Green_Floor',[mid,1.15,0],[len,.06,2.8],floor);
+  for(const s of [-1,1])box(underG,'Side_Sill',[mid,1.22,s*1.47],[len,.16,.09],white);
+  for(const x of [-4.8,-2.4,0,2.4,4.8]){box(underG,'Equipment_Box',[x,.68,0],[1.8,.42,1.45],under,.05);for(const s of [-1,1])for(let j=0;j<5;j++)box(underG,'Vent',[x,.53+j*.06,s*.733],[1.5,.015,.018],black,0);}
+  for(const x of [-6.9,6.9]){
+   box(bogies,'Bogie_Frame',[x,.64,0],[2.85,.27,2.05],under,.055);
+   for(const a of [-.93,.93]){
+    rod(wheels,'Axle',[x+a,.46,-1.15],[x+a,.46,1.15],.08,under);
+    for(const s of [-1,1]){rod(wheels,'Wheel',[x+a,.46,s*1.04-.075],[x+a,.46,s*1.04+.075],.435,steel,24);rod(wheels,'Wheel_Hub',[x+a,.46,s*1.15-.04],[x+a,.46,s*1.15+.04],.24,under,16);box(bogies,'Axle_Box',[x+a,.48,s*1.28],[.24,.22,.19],under,.03);rod(bogies,'Suspension',[x+a,.68,s*.98],[x+a,.99,s*.98],.115,black,12);rod(bogies,'Damper',[x+a-.3,.55,s*1.18],[x+a-.14,.98,s*1.18],.035,steel);}
+   }
+  }
+  if(ci!==1){
+   face(cab,'Orange_Curved_Nose',roundRect(2.94,2.98,.44).map(([z,y])=>[z,y+2.35]),orange,.045);
+   face(cab,'Black_Front_Fascia',roundRect(2.53,2.78,.38).map(([z,y])=>[z,y+2.47]),frontglass,-.02);
+   face(cab,'Windshield',roundRect(2.34,1.48,.13).map(([z,y])=>[z,y+2.83]),frontglass,-.07);
+   face(cab,'Destination_Display_Placeholder',roundRect(1.75,.27,.05).map(([z,y])=>[z,y+3.62]),black,-.075);
+   for(const s of [-1,1]){
+    const cheek=mesh(cab,'Cab_Swept_Cheek',profile([[-10.35,.91],[-8.6,1.1],[-8.6,3.74],[-9.91,3.78],[-10.15,3.15]],.11,.09),orange,[0,0,s*1.37]);cheek.castShadow=true;
+    mesh(cab,'Cab_Side_Window',profile([[-9.81,2.04],[-8.82,2.04],[-8.82,3.35],[-9.52,3.39]],.015,.015),frontglass,[0,0,s*1.545]);
+    face(cab,'Swept_Lamp_Bezel',[[s*.59,1.63],[s*.93,1.94],[s*1.15,2.21],[s*1.1,1.95],[s*.68,1.64]],steel,-.09);
+    face(cab,'Headlamp_LED',[[s*.65,1.69],[s*.96,1.98],[s*1.12,2.17],[s*1.04,1.97]],frontlamp,-.112);
+    tube(cab,'Wiper',[[-10.44,2.12,s*.71],[-10.3,2.7,s*.82],[-10.18,3.2,s*.9]],.017,black);
+    box(cab,'Orange_Skirt',[-10.32,.97,s*1.28],[.23,.52,.3],orange,.07);
+    tube(cab,'Coupler_Hose',[[-10.45,.76,s*.4],[-10.8,.29,s*.45],[-11,.27,s*.28],[-11.05,.53,s*.22]],.025,black);
+   }
+   box(cab,'Driver_Bulkhead',[-8.57,2.41,0],[.085,2.46,2.78],cream);
+   box(cab,'Driver_Access_Door',[-8.516,2.23,0],[.025,2.08,.73],white);
+   box(cab,'Cab_Door_Window',[-8.497,2.71,0],[.018,.64,.49],frontglass);
+   box(cab,'Coupler',[-10.76,.68,0],[.92,.21,.21],under,.03);box(cab,'Coupler_Face',[-11.11,.69,0],[.2,.43,.59],steel,.045);box(cab,'Coupler_Socket',[-11.219,.69,0],[.02,.24,.3],black,.035);
+   box(roof,'Cab_Roof',[-9.18,3.77,0],[1.3,.22,2.76],orange,.1);
+  }
+  for(const x of (ci===1?[start,end]:[end])){for(const s of [-1,1])box(floorG,'End_Portal',[x,2.38,s*1.04],[.12,2.38,.7],cream);box(floorG,'Portal_Header',[x,3.4,0],[.15,.36,1.45],cream);}
+  const spans:number[][]=[];let cursor=start;for(const x of C.doors){spans.push([cursor,x-C.doorWidth/2]);cursor=x+C.doorWidth/2;}spans.push([cursor,end]);
+  const seatPoses:{p:number[],rot:number}[]=[],gripPoses:{p:number[]}[]=[];
+  for(const s of [-1,1]){
+   const side=s===1?shellL:shellR,windows=group('Windows',side);mergeGroups.push(windows);
+   box(side,'Orange_Upper_Band',[mid,3.55,s*1.47],[len,.34,.1],orange,.035);
+   box(side,'Interior_Header',[mid,3.39,s*1.37],[len,.35,.06],cream);
+   for(const [k,[a,b]] of spans.entries()){
+    const center=(a+b)/2,w=b-a;
+    box(side,'Body_Lower',[center,1.64,s*1.455],[w,.67,.1],white);box(side,'Inner_Wall',[center,1.65,s*1.38],[w,.68,.045],cream);
+    for(const xx of [a+.06,b-.06]){box(side,'Window_Pillar',[xx,2.66,s*1.435],[.12,1.37,.145],white);box(side,'Inner_Window_Pillar',[xx,2.66,s*1.35],[.12,1.37,.04],cream);}
+    const nwin=w>2?2:1;
+    for(let j=0;j<nwin;j++){
+     const ww=(w-.21)/nwin-.08,x=a+.105+(j+.5)*(w-.21)/nwin;
+     if(ww<.15)continue;
+     for(const e of [-1,1]){box(windows,'Window_Frame',[x+e*(ww/2),2.65,s*1.462],[.043,1.23,.048],black,.01);box(windows,'Window_Frame',[x,2.65+e*.595,s*1.462],[ww,.042,.048],black,.01);}
+     box(windows,'Glass',[x,2.65,s*1.462],[ww-.04,1.15,.016],glass,.03);
+    }
+    if(nwin===2)box(side,'Mullion',[center,2.65,s*1.425],[.085,1.24,.15],white);
+    const accessible=ci===0&&s===1&&k===2;
+    if(accessible){box(floorG,'Wheelchair_Bay',[(a+b)/2,1.183,.95],[.83,.007,.75],blue,.05);const x=(a+b)/2;const arc=Array.from({length:22},(_,i)=>[x+.16*Math.cos(i/21*Math.PI*1.7),1.194,.94+.16*Math.sin(i/21*Math.PI*1.7)]);tube(floorG,'Accessibility_Wheel',arc,.017,cream);tube(floorG,'Accessibility_Symbol',[[x-.07,1.195,1.13],[x-.03,1.195,.92],[x+.16,1.195,.9],[x+.25,1.195,.75]],.021,cream);rod(floorG,'Accessibility_Head',[x-.09,1.19,1.23],[x-.09,1.2,1.23],.045,cream);}
+    else {
+     const count=Math.max(1,Math.floor((w-.22)/.49));box(seats,'Seat_Base',[center,1.46,s*1.08],[count*.49,.22,.43],under,.04);
+     for(let j=0;j<count;j++)seatPoses.push({p:[center+(j-(count-1)/2)*.49,0,0],rot:s===1?Math.PI:0});
+     for(const x of [center-count*.245-.06,center+count*.245+.06]){tube(rails,'Seat_End_Rail',[[x,1.2,s*.76],[x,2.23,s*.76],[x,2.35,s*.95],[x,2.35,s*1.31]],.023,steel);box(seats,'Seat_End_Glass',[x,2.02,s*1.08],[.018,.44,.44],glass,.05);}
+    }
+   }
+   for(const [di,x] of C.doors.entries()){
+    for(const e of [-1,1])box(side,'Door_Jamb',[x+e*.755,2.25,s*1.435],[.05,2.15,.17],black,.014);
+    box(floorG,'Door_Threshold',[x,1.197,s*1.4],[1.52,.027,.2],steel,0);
+    box(side,'Route_Map_Placeholder',[x,3.4,s*1.328],[1.28,.16,.009],white,.005);
+    const pair=group(`Door_Pair_${s}_${di}`,doorG);
+    // The door assemblies follow the side during cutaway; panels genuinely slide outwards.
+    side.add(pair);
+    for(const dir of [-1,1]){
+     const leaf=group(`Leaf_${dir}`,pair);leaf.position.set(x+dir*.37,1.22,s*1.47);doors.push({group:leaf,closed:leaf.position.x,direction:dir,side:s});
+     box(leaf,'Door_Lower',[0,.37,0],[.725,.74,.06],white);box(leaf,'Door_Upper',[0,1.99,0],[.725,.2,.06],white);
+     for(const e of [-1,1])box(leaf,'Door_Stile',[e*.308,1.33,0],[.11,1.13,.06],white);
+     for(const e of [-1,1]){box(leaf,'Door_Gasket',[e*.252,1.33,0],[.025,1.1,.074],black,.004);box(leaf,'Door_Gasket',[0,1.33+e*.54,0],[.52,.025,.074],black,.005);}
+     box(leaf,'Door_Glass',[0,1.33,0],[.482,1.06,.018],glass,.027);box(leaf,'Edge_Seal',[dir*.358,1.03,0],[.016,2.07,.078],black,.003);mergeGroups.push(leaf);
+    }
+    rod(rails,'Door_Pole',[x+.98,1.2,s*.81],[x+.98,3.43,s*.81],.023,steel);
+   }
+   rod(rails,'Overhead_Rail',[start+.2,3.23,s*.66],[end-.2,3.23,s*.66],.024,steel);
+   for(let x=start+.5;x<end-.25;x+=.73){gripPoses.push({p:[x,3.19,s*.66]});rod(rails,'Rail_Mount',[x,3.23,s*.66],[x,3.57,s*.66],.015,steel,8);}
+  }
+  for(const x of [-4.2,.45,5.2]){rod(rails,'Center_Pole',[x,1.2,0],[x,3.53,0],.026,steel);tube(rails,'Center_Loop',[[x,1.83,0],[x,1.94,.2],[x,2.61,.2],[x,2.78,0]],.021,steel);}
+  instance(seats,'Seat_Instances',seatGeo,red,seatPoses);instance(handles,'Grab_Handle_Instances',handleGeo,black,gripPoses);
+  box(roof,'Roof_Shell',[mid,3.8,0],[len,.28,2.9],white,.12);box(roof,'Ceiling',[mid,3.58,0],[len,.13,2.75],cream,.04);
+  for(const s of [-1,1])for(let x=start+.8;x<end-.5;x+=1.55){box(roof,'Ceiling_LED',[x,3.498,s*.84],[1.36,.025,.13],lamp,.007);box(roof,'HVAC_Vent',[x,3.502,s*1.15],[1.1,.025,.17],under,.01);}
+  const details=group('Roof_Details',roof);detailGroups.push(details);
+  for(const x of [-4.3,4.3]){box(roof,'HVAC_Housing',[x,4.01,0],[2.8,.19,1.7],white,.07);for(let j=0;j<15;j++)box(details,'HVAC_Grille',[x+(j-7)*.155,4.11,0],[.04,.016,1.36],under,0);}
+  const l=new T.PointLight('#dbeeff',45,17,1.5);l.position.set(0,3.1,0);l.name='Cabin_Light';car.add(l);cabinLights.push(l);
+  mergeGroups.push(shellL,shellR,roof,floorG,cab,seats,rails,bogies,wheels,underG,details);
+ });
+ const gangways=group('Gangways',root);for(const x of [-10.3,10.3]){box(gangways,'Gangway_Floor',[x,1.15,0],[.82,.06,1.36],floor,0);for(let i=0;i<9;i++){for(const s of [-1,1])box(gangways,'Accordion_Side',[x+(i-4)*.08,2.35,s*.81],[.045,2.32,.15],black,.015);box(gangways,'Accordion_Top',[x+(i-4)*.08,3.47,0],[.045,.1,1.7],black,.01);box(gangways,'Gangway_Tread',[x+(i-4)*.08,1.19,0],[.03,.015,1.34],steel,0);}}
+ mergeGroups.push(gangways);
+ // Merge only static direct children by material; named moving hierarchies remain independent.
+ for(const g of mergeGroups){const batches=new Map<T.Material,T.Mesh[]>();for(const o of g.children){if(o instanceof T.Mesh && !(o instanceof T.InstancedMesh)&&!Array.isArray(o.material)){if(!batches.has(o.material))batches.set(o.material,[]);batches.get(o.material)!.push(o);}}
+  for(const [m,items]of batches){if(items.length<2)continue;const parts=items.map(o=>{o.updateMatrix();const geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();geo.deleteAttribute('uv');return geo.applyMatrix4(o.matrix);});const merged=mergeGeometries(parts,false);parts.forEach(p=>p.dispose());if(merged){for(const o of items)g.remove(o);mesh(g,`${g.name}_${m.name}`,merged,m);geos.set(`Merged_${geos.size}`,merged);}}
+ }
+ root.updateMatrixWorld(true);
+ return {root,doors,cutParts,cabinLights,lightMaterial:lamp,detailGroups,dispose(){geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}};
+}
+
+
