@@ -6,8 +6,8 @@ export const TRAIN = {
   aisleHalfWidth: .46, eyeHeight: 2.64, walkMinX: -29, walkMaxX: 29,
   colors: {orange: '#ff5909', body: '#d8dee1', glass:'#16383f', seats:'#b91320',floor:'#126e62',steel:'#a6b6c0', rubber:'#11161b', interior:'#e4e5df'}
 } as const;
-export type Mode = 'exterior' | 'interior' | 'cutaway';
+export type Mode = 'exterior' | 'interior' | 'cutaway' | 'cab';
 export type View = 'overview' | 'front' | 'side' | 'rear';
 export type Quality = 'balanced' | 'high' | 'low';
-export interface ExplorerState {mode:Mode; doors:boolean; night:boolean; cabinLights:boolean; quality:Quality; car:number; view:View; reset:number;}
-export const INITIAL:ExplorerState={mode:'exterior',doors:false,night:false,cabinLights:true,quality:'balanced',car:0,view:'overview',reset:0};
+export interface ExplorerState {mode:Mode; cabView:string; safety:boolean; doors:boolean; night:boolean; cabinLights:boolean; quality:Quality; car:number; view:View; reset:number;}
+export const INITIAL:ExplorerState={mode:'exterior',cabView:'eye',safety:false,doors:false,night:false,cabinLights:true,quality:'balanced',car:0,view:'overview',reset:0};

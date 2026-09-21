@@ -1,0 +1,21 @@
+import * as T from 'three';
+import {SAFETY_INFO,type SafetyItem} from './safety';
+import type {CameraRig} from './camera';
+import type {ExplorerState} from './config';
+export function safetyExplorer(host:HTMLElement,canvas:HTMLCanvasElement,camera:T.Camera,train:T.Group,items:SafetyItem[],rig:CameraRig,onSelected:(item:SafetyItem|null)=>void){
+ const layer=document.createElement('div');layer.className='safety-hotspots';host.appendChild(layer);const ray=new T.Raycaster(),point=new T.Vector3(),projected=new T.Vector3(),direction=new T.Vector3();let state:ExplorerState|null=null,selected:SafetyItem|null=null,last=0,down={x:0,y:0};
+ const highlight=new T.BoxHelper(new T.Object3D(),0xffa644);highlight.visible=false;highlight.name='Safety_Selection_Highlight';highlight.userData.ignoreSafetyRay=true;train.add(highlight);
+ const visible=(o:T.Object3D)=>{for(let p:T.Object3D|null=o;p;p=p.parent)if(!p.visible)return false;return true;};
+ const buttons=items.map((item,i)=>{const b=document.createElement('button');b.className='safety-hotspot';b.textContent=String(item.type+1);b.setAttribute('aria-label',`ดู${SAFETY_INFO[item.type].th} ตู้ ${item.car+1}`);b.addEventListener('click',()=>select(item.id));layer.appendChild(b);return b;});
+ function select(id:string){const item=items.find(i=>i.id===id);if(!item||!state?.safety||state.mode!=='interior'||item.car!==state.car)return;item.anchor.getWorldPosition(point);if(!rig.inspect(item.view,point))return;selected=item;highlight.setFromObject(item.group);highlight.visible=true;onSelected(item);}
+ function clear(restore=true){if(restore)rig.returnFromInspection();else rig.cancelInspection();selected=null;highlight.visible=false;onSelected(null);}
+ const start=(e:PointerEvent)=>{down={x:e.clientX,y:e.clientY};};
+ const click=(e:PointerEvent)=>{if(!state?.safety||state.mode!=='interior'||Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)return;const r=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);const hit=ray.intersectObject(train,true).find(h=>visible(h.object)&&h.object instanceof T.Mesh&&!h.object.userData.ignoreSafetyRay);if(hit){const item=items.find(i=>{for(let p:T.Object3D|null=hit.object;p;p=p.parent)if(p===i.group)return true;return false;});if(item)select(item.id);}};
+ canvas.addEventListener('pointerdown',start);canvas.addEventListener('pointerup',click);
+ return {select,clear,apply(s:ExplorerState){if(state&&(s.mode!==state.mode||s.car!==state.car||s.reset!==state.reset))clear(false);else if(state?.safety&&!s.safety)clear();state=s;},update(now:number){if(now-last<90)return;last=now;const enabled=state?.safety&&state.mode==='interior';layer.hidden=!enabled;if(!enabled)return;train.updateMatrixWorld(true);const rect=host.getBoundingClientRect();
+  items.forEach((item,i)=>{const b=buttons[i];if(item.car!==state!.car){b.hidden=true;return;}item.anchor.getWorldPosition(point);projected.copy(point).project(camera);const distance=point.distanceTo(camera.position);let show=projected.z>-1&&projected.z<1&&Math.abs(projected.x)<.96&&Math.abs(projected.y)<.93&&distance<10;
+   if(show){direction.subVectors(point,camera.position).normalize();ray.set(camera.position,direction);ray.far=Math.max(0,distance-.06);const obstruction=ray.intersectObject(train,true).find(h=>{if(!visible(h.object)||!(h.object instanceof T.Mesh))return false;for(let p:T.Object3D|null=h.object;p;p=p.parent)if(p===item.group||p.userData.ignoreSafetyRay)return false;const m=h.object.material;return !(!Array.isArray(m)&&m.transparent&&m.opacity<.5);});show=!obstruction;}
+   b.hidden=!show;if(show){b.style.left=`${(projected.x*.5+.5)*rect.width}px`;b.style.top=`${(-projected.y*.5+.5)*rect.height}px`;b.classList.toggle('active',selected===item);}
+  });ray.far=Infinity;},snapshot:()=>({selected:selected?.id??null,items:items.map((i,n)=>({id:i.id,meshes:i.group.children.filter(c=>c instanceof T.Mesh).length,hotspotVisible:!buttons[n].hidden,position:i.group.getWorldPosition(new T.Vector3()).toArray()}))}),dispose(){canvas.removeEventListener('pointerdown',start);canvas.removeEventListener('pointerup',click);layer.remove();highlight.geometry.dispose();(highlight.material as T.Material).dispose();highlight.removeFromParent();}};
+}
+
