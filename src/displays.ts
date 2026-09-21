@@ -5,19 +5,20 @@ export const DEFAULT_DISPLAY:DisplaySettings={thai:'สถานีตัวอ�
 export function installDisplays(train:T.Group){
  const textures:T.CanvasTexture[]=[],materials:T.Material[]=[],geometries:T.BufferGeometry[]=[],groups:T.Group[]=[];
  let settings={...DEFAULT_DISPLAY},disposed=false,fontReady=false,lastLanguage='',updates=0;
- const channels:Array<{canvas:HTMLCanvasElement;texture:T.CanvasTexture;material:T.MeshBasicMaterial;kind:'destination'|'run';text:string}>=[];
+ const channels:Array<{canvas:HTMLCanvasElement;texture:T.CanvasTexture;material:T.MeshBasicMaterial;kind:'destination'|'run'|'side';text:string}>=[];
+ function panel(root:T.Group,kind:'destination'|'run'|'side',position:number[],rotationY:number,w:number,h:number,name:string){
+  const g=new T.Group();g.name=name;g.position.fromArray(position);g.rotation.y=rotationY;root.add(g);
+  const geo=new T.BoxGeometry(w+.07,h+.06,.065);geometries.push(geo);const housing=new T.MeshStandardMaterial({color:'#171b1f',metalness:.5,roughness:.4});materials.push(housing);const box=new T.Mesh(geo,housing);box.name='Display_Housing';g.add(box);
+  const canvas=document.createElement('canvas');canvas.width=kind==='run'?640:1536;canvas.height=256;const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;textures.push(texture);
+  const material=new T.MeshBasicMaterial({map:texture,toneMapped:false});materials.push(material);const face=new T.PlaneGeometry(w,h);geometries.push(face);const screen=new T.Mesh(face,material);screen.name=kind==='run'?'Run_Number_LED':kind==='side'?'Side_Destination_LED':'Destination_LED';screen.position.z=.034;g.add(screen);
+  const glazing=new T.MeshPhysicalMaterial({color:'#b8d4db',transparent:true,opacity:.045,depthWrite:false,roughness:.1,metalness:.05});materials.push(glazing);const cover=new T.Mesh(face,glazing);cover.name='Display_Protective_Glass';cover.position.z=.038;cover.renderOrder=4;g.add(cover);
+  channels.push({canvas,texture,material,kind,text:''});
+ }
  for(const name of ['Car_Front','Car_Rear']){
   const car=train.getObjectByName(name)!;const root=new T.Group();root.name='Front_Displays';car.add(root);groups.push(root);
-  for(const kind of ['destination','run'] as const){
-   const g=new T.Group();g.name=kind==='destination'?'Destination_Display':'Train_Run_Display';g.position.set(kind==='destination'?-10.135:-10.435,kind==='destination'?3.62:2.19,kind==='destination'?0:-.64);g.rotation.y=-Math.PI/2;root.add(g);
-   const w=kind==='destination'?1.76:.61,h=kind==='destination'?.29:.25;
-   const geo=new T.BoxGeometry(w+.07,h+.06,.065);geometries.push(geo);const housing=new T.MeshStandardMaterial({color:'#171b1f',metalness:.5,roughness:.4});materials.push(housing);const box=new T.Mesh(geo,housing);box.name='Display_Housing';g.add(box);
-   const canvas=document.createElement('canvas');canvas.width=kind==='destination'?1536:640;canvas.height=256;const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;textures.push(texture);
-   const material=new T.MeshBasicMaterial({map:texture,toneMapped:false});materials.push(material);const face=new T.PlaneGeometry(w,h);geometries.push(face);const screen=new T.Mesh(face,material);screen.name=kind==='destination'?'Destination_LED':'Run_Number_LED';screen.position.z=.034;g.add(screen);
-   // The small display has its own transparent glazing in front of the LED insert.
-   const glazing=new T.MeshPhysicalMaterial({color:'#b8d4db',transparent:true,opacity:.045,depthWrite:false,roughness:.1,metalness:.05});materials.push(glazing);const cover=new T.Mesh(face,glazing);cover.name='Display_Protective_Glass';cover.position.z=.038;cover.renderOrder=4;g.add(cover);
-   channels.push({canvas,texture,material,kind,text:''});
-  }
+  panel(root,'destination',[-10.135,3.62,0],-Math.PI/2,1.76,.29,'Destination_Display');
+  panel(root,'run',[-10.435,2.19,-.64],-Math.PI/2,.61,.25,'Train_Run_Display');
+  for(const side of [-1,1])panel(root,'side',[-7.45,3.40,side*1.515],side===1?0:Math.PI,1.76,.28,`Side_Destination_Display_${side===1?'Right':'Left'}`);
  }
  function draw(c:typeof channels[number],text:string){
   const ctx=c.canvas.getContext('2d')!,w=c.canvas.width,h=c.canvas.height;ctx.fillStyle='#070a09';ctx.fillRect(0,0,w,h);ctx.fillStyle='#ffad36';ctx.textAlign='center';ctx.textBaseline='middle';
