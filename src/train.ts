@@ -4,17 +4,23 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {TRAIN as C} from './config';
 
 export interface DoorLeaf {group:T.Group; closed:number; direction:number; side:number;}
-export interface TrainModel {root:T.Group; doors:DoorLeaf[]; cutParts:T.Group[]; cabinLights:T.PointLight[]; lightMaterial:T.MeshStandardMaterial; detailGroups:T.Group[]; dispose:()=>void;}
+export interface TrainModel {root:T.Group; doors:DoorLeaf[]; cutParts:T.Group[]; cabinLights:T.PointLight[]; lightMaterial:T.MeshStandardMaterial; detailGroups:T.Group[]; seatCount:number; removedSeats:number; dispose:()=>void;}
 
 export function buildTrain():TrainModel {
- const root=new T.Group();root.name='Train';const doors:DoorLeaf[]=[];const cutParts:T.Group[]=[];const detailGroups:T.Group[]=[];const cabinLights:T.PointLight[]=[];
+ const root=new T.Group();root.name='Train';const doors:DoorLeaf[]=[];const cutParts:T.Group[]=[];const detailGroups:T.Group[]=[];const cabinLights:T.PointLight[]=[];let seatCount=0,removedSeats=0;
  const geos=new Map<string,T.BufferGeometry>();const materials:T.Material[]=[];
  const mat=(name:string,color:string,metalness:number,roughness:number)=>{const m=new T.MeshStandardMaterial({color,metalness,roughness});m.name=name;materials.push(m);return m;};
- const orange=new T.MeshPhysicalMaterial({color:C.colors.orange,metalness:.12,roughness:.29,clearcoat:.6,clearcoatRoughness:.2});orange.name='Orange_Paint';materials.push(orange);
- const white=mat('White_Metal',C.colors.body,.42,.34),cream=mat('Interior_Panels',C.colors.interior,.04,.51),steel=mat('Stainless_Steel',C.colors.steel,.82,.24),black=mat('Black_Rubber',C.colors.rubber,.04,.73),under=mat('Undercarriage','#3a4349',.6,.48),red=mat('Red_Seats',C.colors.seats,.1,.29),floor=mat('Green_Floor',C.colors.floor,.08,.52),blue=mat('Accessible_Bay','#1b6ca5',.05,.5);
+ const orange=new T.MeshPhysicalMaterial({color:C.colors.orange,metalness:.18,roughness:.21,clearcoat:.95,clearcoatRoughness:.11,ior:1.48});orange.name='Orange_Paint';materials.push(orange);
+ const white=new T.MeshPhysicalMaterial({color:C.colors.body,metalness:.35,roughness:.3,clearcoat:.42,clearcoatRoughness:.2});white.name='White_Metal';materials.push(white);
+ const cream=new T.MeshPhysicalMaterial({color:C.colors.interior,metalness:.02,roughness:.46,clearcoat:.18,clearcoatRoughness:.28});cream.name='Interior_Panels';materials.push(cream);
+ const steel=new T.MeshPhysicalMaterial({color:C.colors.steel,metalness:.94,roughness:.18,clearcoat:.15});steel.name='Stainless_Steel';materials.push(steel);
+ const black=mat('Black_Rubber',C.colors.rubber,.04,.73),under=mat('Undercarriage','#303940',.68,.42);
+ const red=new T.MeshPhysicalMaterial({color:C.colors.seats,metalness:.04,roughness:.25,clearcoat:.55,clearcoatRoughness:.2});red.name='Red_Seats';materials.push(red);
+ const floor=mat('Green_Floor',C.colors.floor,.06,.56),blue=mat('Accessible_Bay','#1b6ca5',.05,.5),standing=mat('Standing_Bay','#174f4a',.05,.62);
  const microNormal=new T.TextureLoader().load('/textures/micro-normal.png'),microRough=new T.TextureLoader().load('/textures/micro-roughness.png');for(const t of [microNormal,microRough]){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(24,4);}for(const m of [floor,red,steel]){m.normalMap=microNormal;m.normalScale.set(.07,.07);m.roughnessMap=microRough;}
- const glass=mat('Tinted_Glass',C.colors.glass,.32,.17);glass.transparent=true;glass.opacity=.32;glass.depthWrite=false;glass.side=T.DoubleSide;
- const frontglass=mat('Front_Glass','#07171d',.22,.25);const windGlass=mat('Windshield_Transparent','#638e99',.08,.16);windGlass.transparent=true;windGlass.opacity=.42;windGlass.depthWrite=false;windGlass.side=T.DoubleSide;
+ const glass=new T.MeshPhysicalMaterial({name:'Tinted_Glass',color:C.colors.glass,metalness:.08,roughness:.12,transmission:.16,thickness:.025,ior:1.48,transparent:true,opacity:.4,depthWrite:false,side:T.DoubleSide});materials.push(glass);
+ const frontglass=new T.MeshPhysicalMaterial({name:'Front_Glass',color:'#06151b',metalness:.16,roughness:.18,clearcoat:.5,clearcoatRoughness:.1});materials.push(frontglass);
+ const windGlass=new T.MeshPhysicalMaterial({name:'Windshield_Transparent',color:'#6e9daa',metalness:.03,roughness:.1,transmission:.24,thickness:.035,ior:1.5,transparent:true,opacity:.48,depthWrite:false,side:T.DoubleSide,clearcoat:.45,clearcoatRoughness:.08});materials.push(windGlass);
  const lamp=mat('Light_Diffuser','#f2f7ff',0,.29);lamp.emissive.set('#e8f5ff');lamp.emissiveIntensity=2;
  const frontlamp=mat('Headlight','#dceaff',.1,.19);frontlamp.emissive.set('#b9d6ff');frontlamp.emissiveIntensity=1.2;
  const group=(name:string,parent:T.Object3D)=>{const g=new T.Group();g.name=name;parent.add(g);return g;};
@@ -99,8 +105,9 @@ export function buildTrain():TrainModel {
     const accessible=ci===0&&s===1&&k===2;
     if(accessible){box(floorG,'Wheelchair_Bay',[(a+b)/2,1.183,.95],[.83,.007,.75],blue,.05);const x=(a+b)/2;const arc=Array.from({length:22},(_,i)=>[x+.16*Math.cos(i/21*Math.PI*1.7),1.194,.94+.16*Math.sin(i/21*Math.PI*1.7)]);tube(floorG,'Accessibility_Wheel',arc,.017,cream);tube(floorG,'Accessibility_Symbol',[[x-.07,1.195,1.13],[x-.03,1.195,.92],[x+.16,1.195,.9],[x+.25,1.195,.75]],.021,cream);rod(floorG,'Accessibility_Head',[x-.09,1.19,1.23],[x-.09,1.2,1.23],.045,cream);}
     else if(k!==0) {
-     const count=Math.max(1,Math.floor((w-.22)/.49));box(seats,'Seat_Base',[center,1.46,s*1.08],[count*.49,.22,.43],under,.04);
-     for(let j=0;j<count;j++)seatPoses.push({p:[center+(j-(count-1)/2)*.49,0,0],rot:s===1?Math.PI:0});
+     const count=Math.max(1,Math.floor((w-.22)/.49)),removePair=ci===1&&s===-1&&k===2;const removed=new Set(removePair?[Math.floor((count-1)/2),Math.ceil((count-1)/2)]:[] as number[]);
+     for(let j=0;j<count;j++){const sx=center+(j-(count-1)/2)*.49;if(removed.has(j))continue;box(seats,'Seat_Base',[sx,1.46,s*1.08],[.47,.22,.43],under,.04);seatPoses.push({p:[sx,0,0],rot:s===1?Math.PI:0});}
+     if(removePair){removedSeats+=removed.size;const gap=center;box(floorG,'Standing_Bay',[gap,1.184,s*.98],[1.02,.009,.74],standing,.035);for(const gx of [gap-.51,gap+.51])rod(rails,'Standing_Bay_Rail',[gx,1.2,s*.82],[gx,2.32,s*.82],.022,steel);rod(rails,'Standing_Bay_Backrest',[gap-.5,1.78,s*1.29],[gap+.5,1.78,s*1.29],.025,steel);}
      for(const x of [center-count*.245-.06,center+count*.245+.06]){tube(rails,'Seat_End_Rail',[[x,1.2,s*.76],[x,2.23,s*.76],[x,2.35,s*.95],[x,2.35,s*1.31]],.023,steel);box(seats,'Seat_End_Glass',[x,2.02,s*1.08],[.018,.44,.44],glass,.05);}
     }
    }
@@ -124,7 +131,7 @@ export function buildTrain():TrainModel {
    for(let x=start+.5;x<end-.25;x+=.73){gripPoses.push({p:[x,3.19,s*.66]});rod(rails,'Rail_Mount',[x,3.23,s*.66],[x,3.57,s*.66],.015,steel,8);}
   }
   for(const x of [-4.2,.45,5.2]){rod(rails,'Center_Pole',[x,1.2,0],[x,3.53,0],.026,steel);tube(rails,'Center_Loop',[[x,1.83,0],[x,1.94,.2],[x,2.61,.2],[x,2.78,0]],.021,steel);}
-  instance(seats,'Seat_Instances',seatGeo,red,seatPoses);instance(handles,'Grab_Handle_Instances',handleGeo,black,gripPoses);
+  seatCount+=seatPoses.length;instance(seats,'Seat_Instances',seatGeo,red,seatPoses);instance(handles,'Grab_Handle_Instances',handleGeo,black,gripPoses);
   box(roof,'Roof_Shell',[mid,3.8,0],[len,.28,2.9],white,.12);box(roof,'Ceiling',[mid,3.58,0],[len,.13,2.75],cream,.04);
   for(const s of [-1,1])for(let x=start+.8;x<end-.5;x+=1.55){box(roof,'Ceiling_LED',[x,3.498,s*.84],[1.36,.025,.13],lamp,.007);box(roof,'HVAC_Vent',[x,3.502,s*1.15],[1.1,.025,.17],under,.01);}
   const details=group('Roof_Details',roof);detailGroups.push(details);
@@ -139,6 +146,6 @@ export function buildTrain():TrainModel {
   for(const [m,items]of batches){if(items.length<2)continue;const parts=items.map(o=>{o.updateMatrix();const geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();geo.deleteAttribute('uv');return geo.applyMatrix4(o.matrix);});const merged=mergeGeometries(parts,false);parts.forEach(p=>p.dispose());if(merged){for(const o of items)g.remove(o);mesh(g,`${g.name}_${m.name}`,merged,m);geos.set(`Merged_${geos.size}`,merged);}}
  }
  root.updateMatrixWorld(true);
- return {root,doors,cutParts,cabinLights,lightMaterial:lamp,detailGroups,dispose(){geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());microNormal.dispose();microRough.dispose();}};
+ return {root,doors,cutParts,cabinLights,lightMaterial:lamp,detailGroups,seatCount,removedSeats,dispose(){geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());microNormal.dispose();microRough.dispose();}};
 }
 

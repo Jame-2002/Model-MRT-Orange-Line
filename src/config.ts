@@ -4,7 +4,7 @@ export const TRAIN = {
   floor: 1.18, roof: 3.79, doorHeight: 2.1,
   doors: [-6.6, -1.85, 2.9, 7.65], doorWidth: 1.48, doorTravel: .73,
   aisleHalfWidth: .46, eyeHeight: 2.64, walkMinX: -29, walkMaxX: 29,
-  colors: {orange: '#ff5909', body: '#d8dee1', glass:'#16383f', seats:'#b91320',floor:'#126e62',steel:'#a6b6c0', rubber:'#11161b', interior:'#e4e5df'}
+  colors: {orange: '#f45117', body: '#e1e5e6', glass:'#102d36', seats:'#b51222',floor:'#0e675d',steel:'#aab5b9', rubber:'#11161b', interior:'#e7e7e1'}
 } as const;
 export type Mode = 'exterior' | 'interior' | 'cutaway' | 'cab';
 export type View = 'overview' | 'front' | 'side' | 'rear';
