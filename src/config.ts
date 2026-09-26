@@ -9,5 +9,5 @@ export const TRAIN = {
 export type Mode = 'exterior' | 'interior' | 'cutaway' | 'cab';
 export type View = 'overview' | 'front' | 'side' | 'rear';
 export type Quality = 'balanced' | 'high' | 'low';
-export interface ExplorerState {mode:Mode; cabView:string; safety:boolean; doors:boolean; night:boolean; cabinLights:boolean; quality:Quality; car:number; view:View; reset:number;}
-export const INITIAL:ExplorerState={mode:'exterior',cabView:'eye',safety:false,doors:false,night:false,cabinLights:true,quality:'balanced',car:0,view:'overview',reset:0};
+export interface ExplorerState {mode:Mode; cabView:string; emergencyExit:boolean; safety:boolean; doors:boolean; night:boolean; cabinLights:boolean; quality:Quality; car:number; view:View; reset:number;}
+export const INITIAL:ExplorerState={mode:'exterior',cabView:'eye',emergencyExit:false,safety:false,doors:false,night:false,cabinLights:true,quality:'balanced',car:0,view:'overview',reset:0};
