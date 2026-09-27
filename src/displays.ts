@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {noseX} from './nose-geometry';
 export type DisplayLanguage='th'|'en'|'alternate';
 export interface DisplaySettings {thai:string;english:string;run:string;language:DisplayLanguage;brightness:number;enabled:boolean;}
 export const DEFAULT_DISPLAY:DisplaySettings={thai:'สถานีตัวอย่าง',english:'DEMO STATION',run:'01252',language:'alternate',brightness:1,enabled:true};
@@ -17,7 +18,7 @@ export function installDisplays(train:T.Group){
  for(const name of ['Car_Front','Car_Rear']){
   const car=train.getObjectByName(name)!;const root=new T.Group();root.name='Front_Displays';car.add(root);groups.push(root);
   panel(root,'destination',[-10.135,3.62,0],-Math.PI/2,1.76,.29,'Destination_Display');
-  panel(root,'run',[-10.435,2.19,-.64],-Math.PI/2,.61,.25,'Train_Run_Display');
+  panel(root,'run',[noseX(2.28,-.85,-.13),2.28,-.85],-Math.PI/2,.50,.22,'Train_Run_Display');
   for(const side of [-1,1])panel(root,'side',[-7.45,3.40,side*1.515],side===1?0:Math.PI,1.76,.28,`Side_Destination_Display_${side===1?'Right':'Left'}`);
  }
  function draw(c:typeof channels[number],text:string){

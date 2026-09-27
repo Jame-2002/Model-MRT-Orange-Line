@@ -2,6 +2,7 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {TRAIN as C} from './config';
+import {nosePanel,noseX} from './nose-geometry';
 
 export interface DoorLeaf {group:T.Group; closed:number; direction:number; side:number;}
 export interface TrainModel {root:T.Group; doors:DoorLeaf[]; cutParts:T.Group[]; cabinLights:T.PointLight[]; lightMaterial:T.MeshStandardMaterial; detailGroups:T.Group[]; seatCount:number; seatsPerRow:number; seatRowsPerSide:number; dispose:()=>void;}
@@ -64,27 +65,34 @@ export function buildTrain():TrainModel {
    }
   }
   if(ci!==1){
-   ring(cab,'Orange_Curved_Nose',roundRect(2.94,2.98,.44).map(([z,y])=>[z,y+2.35]),roundRect(2.34,1.48,.13).map(([z,y])=>[z,y+2.83]),orange,.045);
-   ring(cab,'Black_Front_Fascia',roundRect(2.53,2.78,.38).map(([z,y])=>[z,y+2.47]),roundRect(2.34,1.48,.13).map(([z,y])=>[z,y+2.83]),frontglass,-.02);ring(cab,'Windshield_Rubber_Gasket',roundRect(2.38,1.52,.13).map(([z,y])=>[z,y+2.83]),roundRect(2.30,1.44,.13).map(([z,y])=>[z,y+2.83]),black,-.082);
-   // Keep the center of the front glazing clear for the emergency door.
-   // Two independent side panes meet the existing fascia without extending behind the door leaf.
-   face(cab,'Windshield_Left_Side_Pane',roundRect(.70,1.48,.10).map(([z,y])=>[z-.82,y+2.83]),windGlass,-.07);
-   face(cab,'Windshield_Right_Side_Pane',roundRect(.70,1.48,.10).map(([z,y])=>[z+.82,y+2.83]),windGlass,-.07);
+   const nose=group('Nose_Aperture_Shell',cab);
+   const outer=roundRect(2.94,2.98,.40).map(([z,y])=>[z,y+2.35]);
+   const mask=roundRect(2.55,2.74,.22).map(([z,y])=>[z,y+2.46]);
+   const exitHole=[[-.48,1.18],[.48,1.18],[.48,3.47],[-.48,3.47]];
+   const windows=[-1,1].map(s=>[[s*.51,2.05],[s*1.15,2.23],[s*1.20,3.43],[s*.51,3.43]]);
+   const shaped=(name:string,outline:number[][],holes:number[][][],m:T.Material,offset:number)=>{const geo=nosePanel(outline,holes,offset);geos.set(name+ci,geo);return mesh(nose,name,geo,m);};
+   shaped('Orange_Nose_Perimeter',outer,[mask],orange,.035);
+   // The exit is a real floor-to-header hole through every layer of the nose.
+   shaped('Black_Nose_With_Three_Apertures',mask,[exitHole,...windows],frontglass,-.06);
+   for(const [i,w]of windows.entries())shaped(i?'Cab_Windshield_Right':'Cab_Windshield_Left',w,[],windGlass,-.072);
    // Destination and train-run displays are installed as independent assemblies.
    for(const s of [-1,1]){
     const sideShape=new T.Shape([[-10.35,.91],[-8.6,1.1],[-8.6,3.74],[-9.91,3.78],[-10.15,3.15]].map(p=>new T.Vector2(...p as [number,number])));sideShape.holes.push(new T.Path([[-9.81,2.04],[-9.52,3.39],[-8.82,3.35],[-8.82,2.04]].map(p=>new T.Vector2(...p as [number,number]))));const sideGeo=cached('cabSideAperture',()=>{const g=new T.ExtrudeGeometry(sideShape,{depth:.07,bevelEnabled:true,bevelThickness:.018,bevelSize:.018,bevelSegments:3});g.translate(0,0,-.035);return g;});mesh(cab,'Cab_Swept_Cheek',sideGeo,orange,[0,0,s*1.37]);mesh(cab,'Cab_Inner_Liner',sideGeo,cream,[0,0,s*1.275]);
     mesh(cab,'Cab_Side_Window',profile([[-9.81,2.04],[-8.82,2.04],[-8.82,3.35],[-9.52,3.39]],.015,.015),windGlass,[0,0,s*1.37]);
     face(cab,'Swept_Lamp_Bezel',[[s*.59,1.63],[s*.93,1.94],[s*1.15,2.21],[s*1.1,1.95],[s*.68,1.64]],steel,-.09);
     face(cab,'Headlamp_LED',[[s*.65,1.69],[s*.96,1.98],[s*1.12,2.17],[s*1.04,1.97]],frontlamp,-.112);
-    rod(cab,'Wiper_Base',[-10.46,2.12,s*.71],[-10.43,2.12,s*.71],.048,steel,12);tube(cab,'Wiper',[[-10.44,2.12,s*.71],[-10.3,2.7,s*.82],[-10.18,3.2,s*.9]],.017,black);
+    rod(cab,'Wiper_Base',[noseX(2.18,s*.72,-.13),2.18,s*.72],[noseX(2.18,s*.72,-.09),2.18,s*.72],.035,steel,12);tube(cab,'Wiper',[[noseX(2.18,s*.72,-.14),2.18,s*.72],[noseX(2.72,s*.81,-.14),2.72,s*.81],[noseX(3.28,s*.67,-.14),3.28,s*.67]],.014,black);
     box(cab,'Orange_Skirt',[-10.32,.97,s*1.28],[.23,.52,.3],orange,.07);
     tube(cab,'Coupler_Hose',[[-10.45,.76,s*.4],[-10.8,.29,s*.45],[-11,.27,s*.28],[-11.05,.53,s*.22]],.025,black);
    }
-   box(cab,'Driver_Bulkhead',[-8.57,2.41,0],[.085,2.46,2.78],cream);
-   box(cab,'Driver_Access_Door',[-8.516,2.23,0],[.025,2.08,.73],white);
-   box(cab,'Cab_Door_Window',[-8.497,2.71,0],[.018,.64,.49],frontglass);
+   for(const z of [-.93,.93])box(cab,'Cab_Partition_Side',[-8.57,2.41,z],[.085,2.46,.91],cream);
+   box(cab,'Cab_Partition_Header',[-8.57,3.53,0],[.085,.20,.96],cream);
+   box(floorG,'Cab_Floor_Structure',[-9.52,1.055,0],[1.97,.19,2.60],under);
+   box(floorG,'Cab_Floor',[-9.52,1.15,0],[1.97,.06,2.60],floor,.008);
    box(cab,'Coupler',[-10.76,.68,0],[.92,.21,.21],under,.03);for(const z of [-.20,.20])for(const y of [.55,.83])rod(cab,'Coupler_Bolt',[-11.23,y,z],[-11.19,y,z],.023,under,8);box(cab,'Coupler_Face',[-11.11,.69,0],[.2,.43,.59],steel,.045);box(cab,'Coupler_Socket',[-11.219,.69,0],[.02,.24,.3],black,.035);
-   box(roof,'Cab_Roof',[-9.18,3.77,0],[1.3,.22,2.76],orange,.1);
+   box(roof,'Cab_Roof',[-9.28,3.77,0],[1.5,.22,2.76],orange,.1);
+   for(const z of [-.70,.70])box(roof,'Cab_Ceiling_LED',[-9.24,3.645,z],[1.15,.022,.10],lamp,.006);
+   const cabLight=new T.PointLight('#e5f0ff',24,3.5,2);cabLight.name='Cab_Interior_Light';cabLight.position.set(-9.20,3.42,0);car.add(cabLight);cabinLights.push(cabLight);
   }
   for(const x of (ci===1?[start,end]:[end])){for(const s of [-1,1])box(floorG,'End_Portal',[x,2.38,s*1.04],[.12,2.38,.7],cream);box(floorG,'Portal_Header',[x,3.4,0],[.15,.36,1.45],cream);}
   const spans:number[][]=[];let cursor=start;for(const x of C.doors){spans.push([cursor,x-C.doorWidth/2]);cursor=x+C.doorWidth/2;}spans.push([cursor,end]);
