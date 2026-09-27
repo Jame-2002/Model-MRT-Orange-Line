@@ -17,8 +17,9 @@ export function installCab(train:T.Group){
  function screen(g:T.Object3D,name:string,p:number[],w:number,h:number,kind:string,tilt=0){const root=group(g,name,p);root.rotation.y=Math.PI/2;root.rotateX(tilt);for(let p:T.Object3D|null=g;p;p=p.parent)if(p.name==='Driver_Cab_Detailed')root.scale.x=p.userData.rearCab?1:-1;box(root,'Monitor_Housing',[0,0,-.025],[w+.065,h+.065,.065],black);const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;textures.push(texture);const m=new T.MeshBasicMaterial({map:texture,toneMapped:false});mats.push(m);mesh(root,'Demo_Screen',cached(`screen${w}:${h}`,()=>new T.PlaneGeometry(w,h)),m,[0,0,.011]);channels.push({canvas,texture,kind});for(const x of [-w/2,w/2])for(const y of [-h/2,h/2])cylinder(root,'Monitor_Screw',[x,y,.015],.007,.006,metal).rotation.x=Math.PI/2;return root;}
  for(const [ci,name]of ['Car_Front','Car_Rear'].entries()){
  const root=group(train.getObjectByName(name)!,'Driver_Cab_Detailed');roots.push(root);root.scale.z=-1;root.userData.rearCab=ci===1;
-  const controlsRoot=group(root,'Driver_Controls_Left',[0,0,-.93]);controlsRoot.scale.z=.60;
-  const base=group(controlsRoot,'Console_Base');for(const z of [-.42,.42])box(base,'Console_Leg',[-9.79,1.63,z],[.43,.84,.24],grey,.035);
+  // Uniform scaling preserves round gauges and screen proportions within the left cab bay.
+  const controlsRoot=group(root,'Driver_Controls_Left',[-3.0848,.502,-.89]);controlsRoot.scale.setScalar(.68);
+  const base=group(controlsRoot,'Console_Base');for(const z of [-.42,.42])box(base,'Console_Leg',[-9.79,1.525,z],[.43,1.05,.24],grey,.035);
   const desk=group(controlsRoot,'Console_Desktop');box(desk,'Desktop',[-9.64,2.10,0],[.79,.10,1.28],grey,.04);box(desk,'Desk_Front_Rubber_Edge',[-9.235,2.1,0],[.04,.08,1.22],black);box(desk,'Desktop_Joint',[-9.60,2.156,0],[.006,.007,1.18],black,.002);
   const panels=group(controlsRoot,'Console_Sloped_Panel');const main=group(panels,'Main_Displays');screen(main,'Left_Main_Screen',[-9.79,2.48,-.34],.50,.38,'doors',-.15);screen(main,'Right_Main_Screen',[-9.79,2.48,.23],.50,.38,'trip',-.15);
   box(panels,'Upper_Rubber_Rail',[-9.80,2.78,-.06],[.075,.065,1.18],black,.028);
@@ -42,7 +43,7 @@ export function installCab(train:T.Group){
   const chair=group(controlsRoot,'Driver_Chair',[-8.97,1.2,0]);cylinder(chair,'Chair_Pedestal',[0,.2,0],.085,.4,metal);box(chair,'Chair_Base',[0,.03,0],[.43,.05,.43],black,.025);box(chair,'Blue_Seat',[0,.48,0],[.42,.13,.45],blue,.05);box(chair,'Blue_Backrest',[.19,.81,0],[.09,.59,.43],blue,.045);for(const z of [-.27,.27])box(chair,'Armrest',[0,.71,z],[.31,.06,.047],black,.02);
   box(controlsRoot,'Upper_Monitor_Bracket',[-9.91,3.29,.50],[.07,.24,.08],metal);screen(controlsRoot,'Upper_Screen',[-9.855,3.44,.44],.40,.24,'upper');
   for(const z of [-1.26,1.26])box(root,'Cab_Interior_Sill',[-9.35,1.85,z],[1.33,.09,.11],cream);
-  root.add(chair);chair.position.z=-.93;
+  root.add(chair);chair.position.set(-9.04,1.08,-.89);
   box(root,'Emergency_Access_Clear_Zone',[-9.38,1.186,0],[2.18,.012,.82],black,.005);for(const z of [-.395,.395])box(root,'Emergency_Access_Edge',[-9.38,1.195,z],[2.18,.008,.022],yellow,.002);
   box(root,'Open_Service_Side_Panel',[-9.38,2.30,1.18],[1.20,1.58,.08],cream,.025);
  }
@@ -62,3 +63,4 @@ export function installCab(train:T.Group){
   });
  },snapshot:()=>({cabs:2,screens:channels.length,textures:textures.length,pidReference:pidReady?'loaded':'loading',drmdReference:drmdReady?'loaded':'loading',sharedState:last}),dispose(){referenceImage.onload=null;referenceImage.src='';drmdImage.onload=null;drmdImage.src='';roots.forEach(r=>r.removeFromParent());geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}};
 }
+

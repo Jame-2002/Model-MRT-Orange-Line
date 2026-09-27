@@ -115,3 +115,5 @@ Dependencies: Three.js สำหรับ 3D/OrbitControls, React สำหร�
 เว็บนี้เป็นโมเดล Three.js ที่แก้ไขจาก source ได้ ยังไม่ได้ส่งมอบไฟล์ Blender หรือ GLB ตามโจทย์ Blender ในช่วงแรก ไม่ควรถือภาพหน้าจอหรือเว็บแทนไฟล์เหล่านั้น
 
 
+
+Console fit revision: controls use uniform 0.68 scaling instead of width-only compression. Desktop height is approximately 1.93 m above rail datum, with a lowered full-size chair and extended floor supports. Both cabs retain the central escape path. Dimensions are model estimates.
