@@ -24,6 +24,14 @@ export function installEmergencyExits(train:T.Group){
   for(const y of [.06,2.14])box(door,'Door_Outer_Frame_Rail',[0,y,0],[.065,.07,.76],black,.018);
   box(door,'Door_Window',[-.028,1.34,0],[.008,1.42,.54],glass,.018);
   box(door,'Door_Lower_Panel',[-.018,.30,0],[.018,.42,.53],cream,.025);
+  // Add the cab-facing finish to the same animated leaf so the exit reads as a
+  // complete door from inside, instead of an empty opening behind the glazing.
+  for(const z of [-.30,.30])box(door,'Door_Interior_Frame_Rail',[.039,1.10,z],[.018,2.03,.045],cream,.009);
+  for(const y of [.105,.625,2.095])box(door,'Door_Interior_Frame_Rail',[.039,y,0],[.018,.065,.61],cream,.009);
+  box(door,'Door_Interior_Lower_Panel',[.041,.30,0],[.016,.43,.53],cream,.018);
+  box(door,'Door_Interior_Release_Plate',[.055,.47,0],[.018,.22,.34],orange,.012);
+  box(door,'Door_Interior_Release_Grip',[.073,.49,0],[.018,.09,.18],metal,.012);
+  for(const y of [.12,2.08])for(const z of [-.32,.32]){const screw=cyl(door,'Door_Interior_Fastener',[.054,y,z],.018,.009,metal);screw.rotation.z=Math.PI/2;}
   for(const y of [.27,1.94]){const hinge=cyl(door,'Door_Hinge',[.055,y,-.36],.032,.13,metal);hinge.rotation.x=Math.PI/2;}
   box(door,'Emergency_Inside_Handle',[.075,.73,.18],[.055,.28,.05],metal,.018);box(door,'Emergency_Label',[.078,.47,0],[.014,.13,.34],orange,.012);
   const rampPivot=group(root,'Emergency_Ramp_Pivot',[-10.72,1.24,0]);const ramp=group(rampPivot,'Fold_Down_Evacuation_Ramp');
