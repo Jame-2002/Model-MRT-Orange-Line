@@ -66,7 +66,10 @@ export function buildTrain():TrainModel {
   if(ci!==1){
    ring(cab,'Orange_Curved_Nose',roundRect(2.94,2.98,.44).map(([z,y])=>[z,y+2.35]),roundRect(2.34,1.48,.13).map(([z,y])=>[z,y+2.83]),orange,.045);
    ring(cab,'Black_Front_Fascia',roundRect(2.53,2.78,.38).map(([z,y])=>[z,y+2.47]),roundRect(2.34,1.48,.13).map(([z,y])=>[z,y+2.83]),frontglass,-.02);ring(cab,'Windshield_Rubber_Gasket',roundRect(2.38,1.52,.13).map(([z,y])=>[z,y+2.83]),roundRect(2.30,1.44,.13).map(([z,y])=>[z,y+2.83]),black,-.082);
-   face(cab,'Windshield',roundRect(2.34,1.48,.13).map(([z,y])=>[z,y+2.83]),windGlass,-.07);
+   // Keep the center of the front glazing clear for the emergency door.
+   // Two independent side panes meet the existing fascia without extending behind the door leaf.
+   face(cab,'Windshield_Left_Side_Pane',roundRect(.70,1.48,.10).map(([z,y])=>[z-.82,y+2.83]),windGlass,-.07);
+   face(cab,'Windshield_Right_Side_Pane',roundRect(.70,1.48,.10).map(([z,y])=>[z+.82,y+2.83]),windGlass,-.07);
    // Destination and train-run displays are installed as independent assemblies.
    for(const s of [-1,1]){
     const sideShape=new T.Shape([[-10.35,.91],[-8.6,1.1],[-8.6,3.74],[-9.91,3.78],[-10.15,3.15]].map(p=>new T.Vector2(...p as [number,number])));sideShape.holes.push(new T.Path([[-9.81,2.04],[-9.52,3.39],[-8.82,3.35],[-8.82,2.04]].map(p=>new T.Vector2(...p as [number,number]))));const sideGeo=cached('cabSideAperture',()=>{const g=new T.ExtrudeGeometry(sideShape,{depth:.07,bevelEnabled:true,bevelThickness:.018,bevelSize:.018,bevelSegments:3});g.translate(0,0,-.035);return g;});mesh(cab,'Cab_Swept_Cheek',sideGeo,orange,[0,0,s*1.37]);mesh(cab,'Cab_Inner_Liner',sideGeo,cream,[0,0,s*1.275]);

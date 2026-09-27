@@ -17,10 +17,13 @@ export function installEmergencyExits(train:T.Group){
   const root=group(train.getObjectByName(name)!,'Front_Emergency_Exit');
   box(root,'Exit_Left_Frame',[-10.61,2.43,-.41],[.085,2.37,.095],orange,.018);box(root,'Exit_Right_Frame',[-10.61,2.43,.41],[.085,2.37,.095],orange,.018);
   box(root,'Exit_Top_Frame',[-10.61,3.59,0],[.085,.10,.88],orange,.018);box(root,'Exit_Threshold',[-10.61,1.26,0],[.10,.12,.88],metal,.018);
-  const doorPivot=group(root,'Emergency_Exit_Door_Pivot',[-10.64,1.31,-.36]);
-  const door=group(doorPivot,'Emergency_Exit_Door',[0,0,.36]);
-  box(door,'Door_Outer_Panel',[0,1.10,0],[.065,2.15,.68],black,.025);box(door,'Door_Window',[.038,1.34,0],[.014,1.45,.52],glass,.035);
-  box(door,'Door_Lower_Panel',[.041,.30,0],[.018,.42,.53],cream,.025);box(door,'Door_Perimeter_Seal',[.047,1.10,-.33],[.018,2.08,.028],black,.008);box(door,'Door_Perimeter_Seal',[.047,1.10,.33],[.018,2.08,.028],black,.008);
+  const doorPivot=group(root,'Emergency_Exit_Door_Pivot',[-10.64,1.31,-.39]);
+  const door=group(doorPivot,'Emergency_Exit_Door',[0,0,.39]);
+  // Frame the emergency door glazing as one assembly; no solid backing panel sits behind it.
+  for(const z of [-.345,.345])box(door,'Door_Outer_Frame_Rail',[0,1.10,z],[.065,2.15,.07],black,.018);
+  for(const y of [.06,2.14])box(door,'Door_Outer_Frame_Rail',[0,y,0],[.065,.07,.76],black,.018);
+  box(door,'Door_Window',[-.028,1.34,0],[.008,1.42,.54],glass,.018);
+  box(door,'Door_Lower_Panel',[-.018,.30,0],[.018,.42,.53],cream,.025);
   for(const y of [.27,1.94]){const hinge=cyl(door,'Door_Hinge',[.055,y,-.36],.032,.13,metal);hinge.rotation.x=Math.PI/2;}
   box(door,'Emergency_Inside_Handle',[.075,.73,.18],[.055,.28,.05],metal,.018);box(door,'Emergency_Label',[.078,.47,0],[.014,.13,.34],orange,.012);
   const rampPivot=group(root,'Emergency_Ramp_Pivot',[-10.72,1.24,0]);const ramp=group(rampPivot,'Fold_Down_Evacuation_Ramp');
