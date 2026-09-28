@@ -19,7 +19,7 @@ export class CameraRig {
   this.orbit.minDistance=s.mode==='cab'?.16:4;this.orbit.maxDistance=s.mode==='cab'?(s.cabView==='ramp'?7:s.cabView==='exit'?3:1.65):135;this.orbit.enablePan=s.mode!=='cab';this.orbit.maxPolarAngle=s.mode==='cab'?Math.PI*.85:Math.PI*.485;
   if(s.mode==='cab'){const views:Record<string,number[][]>={eye:[[-9.01,2.52,.89],[-9.83,2.30,.89]],wide:[[-8.28,2.78,-.48],[-9.90,2.32,.38]],screens:[[-9.12,2.38,.65],[-9.74,2.19,.89]],controls:[[-9.04,2.56,.15],[-9.72,2.26,.78]],exit:[[-8.35,2.62,0],[-10.30,2.20,0]],ramp:[[-13.60,2.75,1.25],[-10.90,1.55,0]]};const [p,t]=views[s.cabView]||views.eye;const dir=s.car===2?-1:1,c=TRAIN.centers[s.car];this.go(new T.Vector3(c+p[0]*dir,p[1],p[2]*dir),new T.Vector3(c+t[0]*dir,t[1],t[2]*dir));return;}
   this.orbit.enabled=s.mode!=='interior';if(s.mode==='interior'){this.yaw=s.car===2?Math.PI:0;this.pitch=0;const x=TRAIN.centers[s.car]+(s.car===2?6.8:-6.8);this.go(new T.Vector3(x,TRAIN.eyeHeight,.3),new T.Vector3(x+Math.cos(this.yaw)*10,TRAIN.eyeHeight,.3));return;}
-  const c=TRAIN.centers[s.car],mobile=aspect<1;if(s.mode==='cutaway'){this.go(new T.Vector3(c-16,mobile?24:15,mobile?30:24),new T.Vector3(c,2,0));return;}
+  const c=TRAIN.centers[s.car],mobile=aspect<1;if(s.mode==='cutaway'||s.mode==='maintenance'){this.go(new T.Vector3(c-16,mobile?24:15,mobile?30:24),new T.Vector3(c,2,0));return;}
   const presets:Record<string,number[][]>={overview:mobile?[[-62,43,78],[0,1.8,0]]:[[-48,22,45],[0,1.7,0]],front:[[-35.5,3.65,4.4],[-30.4,2.5,0]],rear:[[37,5.1,-10],[28.6,2.2,0]],side:mobile?[[0,25,96],[0,2,0]]:[[0,10,60],[0,2,0]]};
   const [p,t]=presets[s.view];this.go(new T.Vector3(...p as [number,number,number]),new T.Vector3(...t as [number,number,number]));
  }
@@ -27,6 +27,7 @@ export class CameraRig {
  returnFromInspection(){if(!this.saved)return;const s=this.saved;this.saved=null;this.inspecting=false;this.yaw=s.yaw;this.pitch=s.pitch;const look=s.position.clone().add(new T.Vector3(Math.cos(s.yaw)*Math.cos(s.pitch),Math.sin(s.pitch),Math.sin(s.yaw)*Math.cos(s.pitch)));this.go(s.position,look);}
  cancelInspection(){this.saved=null;this.inspecting=false;}
  lookCab(target:T.Vector3,index:number){if(this.state?.mode!=='cab')return;const c=TRAIN.centers[this.state.car],dir=this.state.car===2?-1:1;const localX=index===4?-9.40:-9.10,z=.12;this.go(new T.Vector3(c+localX*dir,index===4?2.70:2.64,z*dir),target.clone());}
+ maintenanceView(position:T.Vector3,target:T.Vector3){if(this.state?.mode!=='maintenance')return;this.orbit.minDistance=.25;this.orbit.maxDistance=30;this.orbit.maxPolarAngle=Math.PI*.9;this.go(position,target.clone());}
  setWalk(v:number){this.walk=v;}
  update(dt:number){if(this.transition){const tr=this.transition;tr.t=Math.min(1,tr.t+dt/1.05);const f=tr.t*tr.t*(3-2*tr.t);this.camera.position.lerpVectors(tr.from,tr.to,f);this.camera.lookAt(tr.lookFrom.clone().lerp(tr.lookTo,f));if(tr.t===1){this.transition=null;this.orbit.target.copy(tr.lookTo);this.orbit.enabled=this.state?.mode!=='interior';}return;}
   if(this.state?.mode!=='interior'){this.orbit.update();if(this.state?.mode==='cab'){const c=TRAIN.centers[this.state.car],dir=this.state.car===2?-1:1,p=this.camera.position;if(this.state.cabView==='ramp'){p.x=c+T.MathUtils.clamp((p.x-c)*dir,-14.2,-10.65)*dir;p.y=T.MathUtils.clamp(p.y,.9,4.3);p.z=T.MathUtils.clamp(p.z,-3.4,3.4);}else{p.x=c+T.MathUtils.clamp((p.x-c)*dir,-9.60,-8.15)*dir;p.y=T.MathUtils.clamp(p.y,2.45,3.45);p.z=T.MathUtils.clamp(p.z,-1.25,1.25);}}return;}if(this.inspecting)return;
@@ -36,5 +37,6 @@ export class CameraRig {
  }
  dispose(){this.orbit.dispose();this.cleanup.forEach(f=>f());}
 }
+
 
 
