@@ -1,3 +1,4 @@
+import {drmdReference} from './communication-reference';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type {DisplaySettings} from './displays';
@@ -21,7 +22,7 @@ export function installCab(train:T.Group){
   const controlsRoot=group(root,'Driver_Controls_Left',[-3.0848,.502,-.89]);controlsRoot.scale.setScalar(.68);
   const base=group(controlsRoot,'Console_Base');for(const z of [-.42,.42])box(base,'Console_Leg',[-9.79,1.525,z],[.43,1.05,.24],grey,.035);
   const desk=group(controlsRoot,'Console_Desktop');box(desk,'Desktop',[-9.64,2.10,0],[.79,.10,1.28],grey,.04);box(desk,'Desk_Front_Rubber_Edge',[-9.235,2.1,0],[.04,.08,1.22],black);box(desk,'Desktop_Joint',[-9.60,2.156,0],[.006,.007,1.18],black,.002);
-  const panels=group(controlsRoot,'Console_Sloped_Panel');const main=group(panels,'Main_Displays');screen(main,'Left_Main_Screen',[-9.79,2.48,-.34],.50,.38,'doors',-.15);screen(main,'Right_Main_Screen',[-9.79,2.48,.23],.50,.38,'trip',-.15);
+  const panels=group(controlsRoot,'Console_Sloped_Panel');const main=group(panels,'Main_Displays');main.userData.reference={label:'TOCP',note:'ชุดจอควบคุมในห้องคนขับ อ้างอิงชื่อและภาพ TOCP; รายละเอียดภายในยังไม่ยืนยัน'};screen(main,'Left_Main_Screen',[-9.79,2.48,-.34],.50,.38,'doors',-.15);screen(main,'Right_Main_Screen',[-9.79,2.48,.23],.50,.38,'trip',-.15);
   box(panels,'Upper_Rubber_Rail',[-9.80,2.78,-.06],[.075,.065,1.18],black,.028);
   const buttons=group(controlsRoot,'Control_Buttons');for(let j=0;j<7;j++){const z=-.45+j*.145;const g=group(buttons,'Button_Assembly',[-9.735,2.741,z]);g.rotation.z=Math.PI/2;cylinder(g,'Button_Base',[0,0,0],.025,.017,metal);const m=j<2?red:j<5?yellow:green;const lens=cylinder(g,'Colored_Lens',[0,-.012,0],.019,.014,m);if(j===3||j===6){const lit=(m as T.MeshStandardMaterial).clone();lit.emissive.copy(lit.color);lit.emissiveIntensity=.25;mats.push(lit);lens.material=lit;}}
   const small=screen(controlsRoot,'Small_Screen',[-9.46,2.178,-.39],.38,.22,'small',-1.17);for(let j=0;j<4;j++)box(small,'Screen_Key',[-.21,j*.045-.07,.015],[.023,.024,.013],yellow,.004);
@@ -50,7 +51,7 @@ export function installCab(train:T.Group){
  // Passenger amenities use the same demonstration data, without claiming a real route map.
  for(const name of ['Car_Front','Car_Middle','Car_Rear']){
   const car=train.getObjectByName(name)!;const amenity=group(car,'Passenger_Amenities');roots.push(amenity);
-  for(const side of [-1,1]){const pid=screen(amenity,'PID_Display',[-.7,3.18,side*1.30],.76,.34,'pid');pid.rotation.set(0,side===-1?0:Math.PI,0);for(const x of [-6.6,-1.85,2.9,7.65]){const route=screen(amenity,'DRMD_Reference_Display',[x,3.35,side*1.31],1.35,.27,'route');route.rotation.set(0,side===-1?0:Math.PI,0);}}
+  for(const side of [-1,1]){const pid=screen(amenity,'PID_Display',[-.7,3.18,side*1.30],.76,.34,'pid');pid.rotation.set(0,side===-1?0:Math.PI,0);for(const x of [-6.6,-1.85,2.9,7.65]){const route=screen(amenity,'DRMD_Reference_Display',[x,3.35,side*1.31],1.35,.27,'route');route.rotation.set(0,side===-1?0:Math.PI,0);route.userData.reference=drmdReference(['Car_Front','Car_Middle','Car_Rear'].indexOf(name),side,[-6.6,-1.85,2.9,7.65].indexOf(x));}}
   if(name!=='Car_Front')continue;const restraint=group(amenity,'Wheelchair_Restraint',[.5,1.6,1.27]);box(restraint,'Restraint_Mount',[0,0,0],[.23,.3,.08],metal);for(const x of [-.07,.07]){box(restraint,'Belt_Reel',[x,0,-.06],[.055,.17,.07],black);box(restraint,'Securing_Belt',[x,-.17,-.075],[.022,.23,.015],black);}
  }
  document.fonts.load('600 64px "Noto Sans Thai"','สถานีตัวอย่าง').catch(()=>[]).then(()=>document.fonts.ready).then(()=>ready=true);
