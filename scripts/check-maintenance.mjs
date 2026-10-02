@@ -23,4 +23,5 @@ assert.equal(api.items.filter(i=>i.system===9).length,9,'3 L2 switches per car')
 assert.equal(api.items.filter(i=>i.system===10).length,2,'L3 switches above both driver cabs');
 assert.equal(api.items.filter(i=>i.system===11).length,3,'1 NVR per communication cabinet');
 for(const c of [0,1,2])assert.equal(api.items.filter(i=>i.car===c&&i.system===9).length,3,`car ${c+1} L2 count`);
+for(const c of [0,1,2]){const cabinet=api.items.find(i=>i.car===c&&i.system===7),cabinetL2=api.items.find(i=>i.car===c&&i.id.endsWith('L2-03')),nvr=api.items.find(i=>i.car===c&&i.system===11);assert.ok(Math.abs(cabinet.mapX)>7.5,`car ${c+1} cabinet in seat-free service bay`);assert.ok(Math.abs(cabinet.mapX-cabinetL2.mapX)<.01&&Math.abs(cabinet.mapX-nvr.mapX)<.01,`car ${c+1} rack equipment follows cabinet`);}
 api.apply(false,0);assert.equal(model.root.getObjectByName('Conceptual_Communication_Links').children.length,0);api.dispose();console.log(`PASS ${api.items.length} unique equipment IDs, source counts and metadata, all selections and layout and three conceptual link layers; cleared on exit; ${focus} finite camera targets.`);
