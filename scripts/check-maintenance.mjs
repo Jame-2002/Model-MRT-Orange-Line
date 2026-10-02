@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 await build({stdin:{contents:"export {buildTrain} from './src/train';export {installCab} from './src/cab';export {installSafety} from './src/safety';export {installDisplays} from './src/displays';export {installMaintenance} from './src/maintenance';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'esm',external:['three','three/*'],outfile:'.sites-runtime/maintenance-fixture.mjs'});
 const ctx=new Proxy({measureText:s=>({width:s.length*20})},{get:(o,k)=>k in o?o[k]:()=>{}});
-const element=()=>({style:{},appendChild(){},setAttribute(){},remove(){},getContext:()=>ctx});
+const element=()=>({style:{},append(){},appendChild(){},setAttribute(){},remove(){},getContext:()=>ctx});
 globalThis.document={createElement:element,fonts:{load:()=>Promise.resolve([]),ready:Promise.resolve()}};globalThis.Image=class{};T.TextureLoader.prototype.load=()=>new T.Texture();
 const m=await import(pathToFileURL(resolve('.sites-runtime/maintenance-fixture.mjs')));const model=m.buildTrain();m.installCab(model.root);m.installSafety(model.root);m.installDisplays(model.root);model.root.updateMatrixWorld(true);let focus=0;const api=m.installMaintenance(model.root,{appendChild(){}},{addEventListener(){},removeEventListener(){}},new T.PerspectiveCamera(),{maintenanceView(p,t){assert.ok([...p,...t].every(Number.isFinite));focus++;}},()=>{});
 assert.equal(new Set(api.items.map(i=>i.id)).size,api.items.length);
@@ -19,4 +19,8 @@ assert.deepEqual([find(1).ip,find(8).ip,find(9).ip,find(16).ip,find(17).ip,find(
 assert.equal(find(17).door,'Door 12B/42');assert.equal(find(24).door,'Door 12A/52');assert.equal(find(24).dip,'00011000');
 for(const c of [0,1,2]){assert.equal(api.items.filter(i=>i.car===c&&i.system===0).length,4);const cams=api.items.filter(i=>i.car===c&&i.system===2&&!['CAMERA 5','CAMERA 14'].includes(i.name)).sort((a,b)=>a.mapX-b.mapX);assert.ok(cams[3].mapX-cams[0].mapX>12);assert.deepEqual(cams.map(i=>i.name),c===0?['CAMERA 1','CAMERA 2','CAMERA 3','CAMERA 4']:c===1?['CAMERA 6','CAMERA 7','CAMERA 8','CAMERA 9']:['CAMERA 13','CAMERA 12','CAMERA 11','CAMERA 10']);}
 assert.equal(api.items.filter(i=>i.system===8).length,2,'TOCP both cabs');
+assert.equal(api.items.filter(i=>i.system===9).length,9,'3 L2 switches per car');
+assert.equal(api.items.filter(i=>i.system===10).length,2,'L3 switches above both driver cabs');
+assert.equal(api.items.filter(i=>i.system===11).length,3,'1 NVR per communication cabinet');
+for(const c of [0,1,2])assert.equal(api.items.filter(i=>i.car===c&&i.system===9).length,3,`car ${c+1} L2 count`);
 api.apply(false,0);assert.equal(model.root.getObjectByName('Conceptual_Communication_Links').children.length,0);api.dispose();console.log(`PASS ${api.items.length} unique equipment IDs, source counts and metadata, all selections and layout and three conceptual link layers; cleared on exit; ${focus} finite camera targets.`);
